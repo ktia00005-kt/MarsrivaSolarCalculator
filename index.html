@@ -1,0 +1,1104 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="google" content="notranslate">
+    <title>Marsriva Pro | Energy Storage System Configurator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Times New Roman"', 'Times', 'serif'],
+                    },
+                    colors: {
+                        marsriva: {
+                            DEFAULT: '#00aeaa',
+                            dark: '#008784',
+                            light: '#4fd1d0' 
+                        },
+                        darkbase: '#090e17',
+                        darkcard: '#131c2c'
+                    },
+                    animation: {
+                        'energy-flow': 'flow 1.5s linear infinite',
+                        'energy-flow-reverse': 'flow-reverse 1.5s linear infinite',
+                        'neon-pulse': 'neon 2s ease-in-out infinite alternate',
+                    },
+                    keyframes: {
+                        flow: { '0%': { strokeDashoffset: '24' }, '100%': { strokeDashoffset: '0' } },
+                        'flow-reverse': { '0%': { strokeDashoffset: '0' }, '100%': { strokeDashoffset: '24' } },
+                        neon: { '0%': { boxShadow: '0 0 5px rgba(0,174,170,0.5)' }, '100%': { boxShadow: '0 0 20px rgba(0,174,170,0.8)' } }
+                    }
+                }
+            }
+        }
+    </script>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+        body { background-color: #090e17; color: #f8fafc; overflow-x: hidden; }
+        
+        .glass-panel { 
+            background: linear-gradient(145deg, rgba(19, 28, 44, 0.85), rgba(9, 14, 23, 0.95)); 
+            backdrop-filter: blur(20px); 
+            border: 1px solid rgba(255, 255, 255, 0.08); 
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5); 
+            transition: all 0.3s ease-in-out;
+        }
+        .glass-panel:hover { box-shadow: 0 15px 50px rgba(0, 174, 170, 0.1); border-color: rgba(0, 174, 170, 0.2); }
+        
+        .glow-text { text-shadow: 0 0 15px rgba(0, 174, 170, 0.8); }
+        .glow-text-blue { text-shadow: 0 0 15px rgba(56, 189, 248, 0.8); }
+        
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #090e17; }
+        ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #00aeaa; }
+
+        .custom-scrollbar::-webkit-scrollbar { width: 4px; height: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: rgba(0,0,0,0.2); }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(0,174,170,0.3); border-radius: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(0,174,170,0.8); }
+        
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        input[type="number"], select { color-scheme: dark; }
+        
+        .power-line-bg { stroke: rgba(255,255,255,0.05); stroke-width: 3; fill: none; }
+        .power-flow-pv { stroke: #00aeaa; stroke-width: 3; fill: none; stroke-dasharray: 8 8; filter: drop-shadow(0 0 4px #00aeaa); }
+        .power-flow-grid { stroke: #0ea5e9; stroke-width: 3; fill: none; stroke-dasharray: 8 8; filter: drop-shadow(0 0 4px #0ea5e9); }
+        .power-flow-load { stroke: #f59e0b; stroke-width: 3; fill: none; stroke-dasharray: 8 8; filter: drop-shadow(0 0 4px #f59e0b); }
+        .power-flow-battery { stroke: #10b981; stroke-width: 3; fill: none; stroke-dasharray: 8 8; filter: drop-shadow(0 0 4px #10b981); }
+        .power-line-error { stroke: #ef4444; stroke-width: 2; fill: none; stroke-dasharray: 4 4; filter: drop-shadow(0 0 3px #ef4444); opacity: 0.6;}
+
+        .select-wrapper { position: relative; }
+        .select-wrapper::after { content: '▼'; font-size: 10px; color: #94a3b8; position: absolute; right: 16px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+        
+        .toggle-switch {
+            width: 140px; height: 36px; border-radius: 9999px; position: relative; cursor: pointer;
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            display: flex; align-items: center; font-size: 11px; font-weight: bold; letter-spacing: 0.1em; color: white;
+            box-shadow: 0 0 15px rgba(0, 174, 170, 0.3); border: 1px solid rgba(255,255,255,0.1);
+        }
+        .toggle-knob {
+            width: 24px; height: 24px; background-color: white; border-radius: 50%; position: absolute; top: 5px;
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1); box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+        
+        .solution-card { transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+        .solution-card.active { border-color: #00aeaa; box-shadow: 0 0 20px rgba(0,174,170,0.3); transform: scale(1.02); background: linear-gradient(145deg, #0d1624, #090e17); }
+        .solution-card:hover:not(.active) { border-color: rgba(0,174,170,0.4); transform: translateY(-2px); }
+
+        .multi-select-dropdown { position: absolute; top: 100%; left: 0; right: 0; z-index: 50; background: #0f172a; border: 1px solid #334155; border-radius: 0.75rem; margin-top: 0.5rem; overflow: hidden; box-shadow: 0 10px 25px rgba(0,0,0,0.5); }
+        .multi-select-option { padding: 0.75rem 1rem; display: flex; align-items: center; gap: 0.75rem; cursor: pointer; transition: background 0.2s; border-bottom: 1px solid rgba(255,255,255,0.05); }
+        .multi-select-option:hover { background: rgba(0, 174, 170, 0.1); }
+        .multi-select-option:last-child { border-bottom: none; }
+        .multi-select-checkbox { width: 16px; height: 16px; border: 1px solid #475569; border-radius: 4px; display: flex; align-items: center; justify-content: center; transition: all 0.2s; }
+        .multi-select-option.selected .multi-select-checkbox { background: #00aeaa; border-color: #00aeaa; }
+        
+        .stripe-pattern {
+            background-image: linear-gradient(45deg, rgba(255, 255, 255, 0.15) 25%, transparent 25%, transparent 50%, rgba(255, 255, 255, 0.15) 50%, rgba(255, 255, 255, 0.15) 75%, transparent 75%, transparent);
+            background-size: 1rem 1rem;
+        }
+    </style>
+</head>
+<body class="antialiased min-h-screen flex flex-col font-sans selection:bg-marsriva selection:text-white">
+    <div id="root" class="flex-grow"></div>
+
+    <footer class="w-full text-center py-10 mt-12 border-t border-slate-800/80 text-slate-500 text-xs bg-[#05080f]">
+        <p class="mb-2 uppercase tracking-[0.2em] font-bold text-slate-400 glow-text">DISCLAIMER</p>
+        <p class="max-w-4xl mx-auto px-4 leading-relaxed italic text-[11px] text-slate-500/80">
+            The configuration results provided by this tool are theoretical estimates strictly for <strong class="text-marsriva not-italic">Single-Phase Low Voltage Systems</strong>. Actual PV string sizing is subject to MPPT voltage, Isc limits, and temperature coefficients. For precise engineering schematics, product warranties, and final validation, please refer to our official website at <a href="https://www.marsriva.com/" target="_blank" class="text-marsriva hover:text-white transition-colors underline not-italic">www.marsriva.com</a> or consult a certified Marsriva Field Application Engineer (FAE).
+        </p>
+    </footer>
+
+    <script type="text/babel">
+        const { useState, useMemo, useEffect, useRef } = React;
+
+        // PV Module Engineering Database
+        const PV_MODULE_DB = {
+            "450": { w: 450, voc: 41.5, isc: 13.7 },
+            "500": { w: 500, voc: 45.5, isc: 13.9 },
+            "550": { w: 550, voc: 49.9, isc: 14.0 },
+            "600": { w: 600, voc: 51.5, isc: 14.9 },
+            "625": { w: 625, voc: 55.0, isc: 14.5 }
+        };
+
+        // Battery Module Database
+        const BATTERY_DB = [
+            { id: "B1", name: "2.61kWh (25.6V/102Ah)", cap: 2.61, volt: 25.6, ah: 102 },
+            { id: "B2", name: "5.22kWh (25.6V/204Ah)", cap: 5.22, volt: 25.6, ah: 204 },
+            { id: "B3", name: "8.03kWh (25.6V/314Ah)", cap: 8.03, volt: 25.6, ah: 314 },
+            { id: "B4", name: "14.33kWh (25.6V/560Ah)", cap: 14.33, volt: 25.6, ah: 560 },
+            { id: "B5", name: "5.22kWh (51.2V/102Ah)", cap: 5.22, volt: 51.2, ah: 102 },
+            { id: "B6", name: "10.44kWh (51.2V/204Ah)", cap: 10.44, volt: 51.2, ah: 204 },
+            { id: "B7", name: "14.33kWh (51.2V/280Ah)", cap: 14.33, volt: 51.2, ah: 280 },
+            { id: "B8", name: "16.07kWh (51.2V/314Ah)", cap: 16.07, volt: 51.2, ah: 314 },
+            { id: "B9", name: "17.92kWh (51.2V/350Ah)", cap: 17.92, volt: 51.2, ah: 350 },
+            { id: "B10", name: "28.67kWh (51.2V/560Ah)", cap: 28.67, volt: 51.2, ah: 560 }
+        ];
+
+        // Inverter Database with PV Limits
+        const INVERTER_DB = {
+            IP20: [
+                { model: "MR-SPF3.6K-LP1-TL20E", p_kw: 3.6, volt: 25.6, isParallel: false, max_charge_a: 100, max_pv_kw: 5, max_voc: 500, max_isc: 18, mppt: 1 },
+                { model: "MR-SPH4200 TWIN", p_kw: 4.2, volt: 25.6, isParallel: false, max_charge_a: 120, max_pv_kw: 6, max_voc: 500, max_isc: 18, mppt: 1 },
+                { model: "MR-SPF5K-LP1-TL20E", p_kw: 5.0, volt: 25.6, isParallel: false, max_charge_a: 160, max_pv_kw: 9, max_voc: 500, max_isc: 27, mppt: 1 },
+                { model: "MR-SPH6200 TWIN", p_kw: 6.2, volt: 51.2, isParallel: false, max_charge_a: 100, max_pv_kw: 7.5, max_voc: 500, max_isc: 27, mppt: 1 },
+                { model: "MR-SPF6.5K-LP1-TL20E", p_kw: 6.5, volt: 51.2, isParallel: false, max_charge_a: 120, max_pv_kw: 9, max_voc: 500, max_isc: 27, mppt: 1 },
+                { model: "MR-SPF8000M TWIN", p_kw: 8.0, volt: 51.2, isParallel: true, max_charge_a: 120, max_pv_kw: 10, max_voc: 500, max_isc: 27, mppt: 2 },
+                { model: "MR-SPF12K-LP1-TL20E", p_kw: 12.0, volt: 51.2, isParallel: true, max_charge_a: 200, max_pv_kw: 15, max_voc: 500, max_isc: 27, mppt: 2 }
+            ],
+            IP66: [
+                { model: "MR-SPH6.6K-LP1-TL65E", p_kw: 6.6, volt: 51.2, isParallel: false, max_charge_a: 135, max_pv_kw: 12, max_voc: 500, max_isc: 26.25, mppt: 2 },
+                { model: "MR-SPH8.6K-LP1-TL65E", p_kw: 8.6, volt: 51.2, isParallel: true, max_charge_a: 190, max_pv_kw: 16, max_voc: 500, max_isc: 34, mppt: 2 },
+                { model: "MR-SPH10.6K-LP1-TL65E", p_kw: 10.6, volt: 51.2, isParallel: true, max_charge_a: 210, max_pv_kw: 18, max_voc: 500, max_isc: 34, mppt: 2 }
+            ]
+        };
+
+        // Appliance Matrix Database
+        const APPLIANCE_DB = [
+            { id: "light", cat: "Lighting", name: "LED Tube/Bulb", w: 15, defHrs: 8, icon: "M12 18v-5.25m0 0a6.01 6.01 0 001.5-.189m-1.5.189a6.01 6.01 0 01-1.5-.189m3.75 7.478a12.06 12.06 0 01-4.5 0m3.75 2.383a14.406 14.406 0 01-3 0M14.25 18v-.192c0-.983.658-1.82 1.508-2.316a7.5 7.5 0 10-7.516 0c.85.496 1.508 1.333 1.508 2.316V18" },
+            { id: "fan", cat: "HVAC", name: "Ceiling Fan", w: 75, defHrs: 12, icon: "M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" },
+            { id: "standfan", cat: "HVAC", name: "Stand Fan", w: 50, defHrs: 8, icon: "M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z" },
+            { id: "ac", cat: "HVAC", name: "Inverter AC (1.5T)", w: 1500, defHrs: 6, icon: "M19.5 12c0-1.232-.046-2.453-.138-3.662a4.006 4.006 0 00-3.7-3.7 48.678 48.678 0 00-7.324 0 4.006 4.006 0 00-3.7 3.7c-.017.22-.032.441-.046.662M19.5 12l3-3m-3 3l-3-3m-12 3c0 1.232.046 2.453.138 3.662a4.006 4.006 0 003.7 3.7 48.656 48.656 0 007.324 0 4.006 4.006 0 003.7-3.7c.017-.22.032-.441.046-.662" },
+            { id: "fridge", cat: "Kitchen", name: "Refrigerator", w: 300, defHrs: 12, icon: "M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5m8.25 3v6.75m0 0l-3-3m3 3l3-3M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z" },
+            { id: "induction", cat: "Kitchen", name: "Induction Cooker", w: 2000, defHrs: 1, icon: "M15.362 5.214A8.252 8.252 0 0112 21 8.25 8.25 0 016.038 7.048 8.287 8.287 0 009 9.6a8.983 8.983 0 013.361-6.867 8.21 8.21 0 003 2.48z M12 18a3.75 3.75 0 00.495-7.467 5.99 5.99 0 00-1.925 3.546 5.974 5.974 0 01-2.133-1A3.75 3.75 0 0012 18z" },
+            { id: "ricecooker", cat: "Kitchen", name: "Rice Cooker", w: 800, defHrs: 1, icon: "M20.25 10.5b-.684-2.392a2.25 2.25 0 00-2.164-1.608H6.61a2.25 2.25 0 00-2.164 1.608L3.75 10.5m16.5 0v7.5a2.25 2.25 0 01-2.25 2.25h-12a2.25 2.25 0 01-2.25-2.25v-7.5m16.5 0H3.75" },
+            { id: "coffee", cat: "Kitchen", name: "Coffee Maker", w: 1000, defHrs: 0.5, icon: "M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z" },
+            { id: "waterheater", cat: "Bathroom", name: "Water Heater", w: 2000, defHrs: 2, icon: "M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z" },
+            { id: "hairdryer", cat: "Bathroom", name: "Hair Dryer", w: 1500, defHrs: 0.5, icon: "M10 14H5.236a2 2 0 01-1.789-2.894l3.5-7A2 2 0 018.736 3h4.018a2 2 0 011.789 1.106l3.5 7A2 2 0 0116.254 14H14v5a2 2 0 01-2 2v0a2 2 0 01-2-2v-5z" },
+            { id: "tv", cat: "Media", name: "LED TV (55'')", w: 150, defHrs: 5, icon: "M6 20.25h12m-7.5-3v3m3-3v3m-10.125-3h17.25c.621 0 1.125-.504 1.125-1.125V4.875c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125z" },
+            { id: "projector", cat: "Media", name: "Projector", w: 250, defHrs: 4, icon: "M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" },
+            { id: "nvr", cat: "Security", name: "NVR + 4 Cams", w: 65, defHrs: 24, icon: "M9 17.25v1.007a3 3 0 01-.879 2.122L7.5 21h9l-.621-.621A3 3 0 0115 18.257V17.25m6-12V15a2.25 2.25 0 01-2.25 2.25H5.25A2.25 2.25 0 013 15V5.25m18 0A2.25 2.25 0 0018.75 3H5.25A2.25 2.25 0 003 5.25m18 0V12a2.25 2.25 0 01-2.25 2.25H5.25A2.25 2.25 0 013 12V5.25" },
+            { id: "oxygen", cat: "Health", name: "Oxygen Concent.", w: 350, defHrs: 24, icon: "M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" },
+            { id: "blower", cat: "Utility", name: "Air Blower", w: 1000, defHrs: 4, icon: "M9.59 8.69A2 2 0 1111 8H2m10.59 11.31A2 2 0 1011 16H2m15.73-8.27A2.5 2.5 0 1115 12H2" }
+        ];
+
+        const CATEGORIES = ['All', 'Lighting', 'HVAC', 'Kitchen', 'Bathroom', 'Media', 'Security', 'Health', 'Utility'];
+
+        // Custom MultiSelect Component
+        function MultiSelect({ options, selected, onChange, placeholder }) {
+            const [isOpen, setIsOpen] = useState(false);
+            const dropdownRef = useRef(null);
+
+            useEffect(() => {
+                function handleClickOutside(event) {
+                    if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
+                        setIsOpen(false);
+                    }
+                }
+                document.addEventListener("mousedown", handleClickOutside);
+                return () => document.removeEventListener("mousedown", handleClickOutside);
+            }, []);
+
+            const toggleOption = (id) => {
+                if (selected.includes(id)) {
+                    onChange(selected.filter(item => item !== id));
+                } else {
+                    onChange([...selected, id]);
+                }
+            };
+
+            const clearAll = (e) => {
+                e.stopPropagation();
+                onChange([]);
+                setIsOpen(false);
+            }
+
+            return (
+                <div className="relative" ref={dropdownRef}>
+                    <div 
+                        className="w-full bg-slate-900/80 border border-slate-700 rounded-xl px-5 py-4 flex justify-between items-center cursor-pointer shadow-inner hover:border-marsriva/50 transition-colors"
+                        onClick={() => setIsOpen(!isOpen)}
+                    >
+                        <div className="flex-1 truncate pr-4 text-sm font-bold text-white">
+                            {selected.length === 0 ? (
+                                <span className="text-marsriva italic">{placeholder}</span>
+                            ) : (
+                                <span>{selected.length} Battery Types Selected</span>
+                            )}
+                        </div>
+                        <div className="flex items-center gap-2">
+                            {selected.length > 0 && (
+                                <span onClick={clearAll} className="text-slate-500 hover:text-red-400 text-xs px-2">Clear</span>
+                            )}
+                            <svg className={`w-4 h-4 text-slate-400 transition-transform ${isOpen ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
+                        </div>
+                    </div>
+
+                    {isOpen && (
+                        <div className="multi-select-dropdown max-h-64 overflow-y-auto">
+                            {options.map(opt => {
+                                const isSelected = selected.includes(opt.id);
+                                return (
+                                    <div 
+                                        key={opt.id} 
+                                        className={`multi-select-option ${isSelected ? 'selected' : ''}`}
+                                        onClick={() => toggleOption(opt.id)}
+                                    >
+                                        <div className="multi-select-checkbox">
+                                            {isSelected && <svg className="w-3 h-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" /></svg>}
+                                        </div>
+                                        <div className="flex flex-col">
+                                            <span className="text-sm font-bold text-slate-200">{opt.name}</span>
+                                            <span className="text-[10px] text-slate-500 font-medium">Capacity: {opt.cap}kWh</span>
+                                        </div>
+                                    </div>
+                                )
+                            })}
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        // Main Application
+        function App() {
+            const [powerLoad, setPowerLoad] = useState("");
+            const [backTime, setBackTime] = useState("");
+            
+            const [calcMode, setCalcMode] = useState('smart'); // Changed default to 'smart'
+            const [appData, setAppData] = useState({}); 
+            const [safetyMargin, setSafetyMargin] = useState(true); 
+            const [activeCat, setActiveCat] = useState('All');
+            const [isTimeLocked, setIsTimeLocked] = useState(false);
+
+            const [selectedIP, setSelectedIP] = useState("IP20");
+            const [pvWattage, setPvWattage] = useState("625");
+            const [elecRate, setElecRate] = useState("");
+            const [sysCost, setSysCost] = useState("");
+            
+            const [isOutage, setIsOutage] = useState(false);
+            const [activeSolId, setActiveSolId] = useState(null);
+            const [preferredBatteries, setPreferredBatteries] = useState([]);
+
+            const syncToEngine = (newData, isMarginActive, forceUnlock = false) => {
+                let totalW = 0;
+                let totalWh = 0;
+                
+                Object.keys(newData).forEach(id => {
+                    const item = newData[id];
+                    if (item.qty > 0) {
+                        const baseW = APPLIANCE_DB.find(a => a.id === id).w;
+                        totalW += baseW * item.qty;
+                        totalWh += baseW * item.qty * item.hrs;
+                    }
+                });
+
+                const timeLockedState = forceUnlock ? false : isTimeLocked;
+
+                if (totalW > 0) {
+                    const marginMultiplier = isMarginActive ? 1.2 : 1;
+                    const finalW = totalW * marginMultiplier;
+                    const finalWh = totalWh * marginMultiplier;
+                    
+                    setPowerLoad(finalW.toFixed(0));
+                    if (!timeLockedState) {
+                        setBackTime((finalWh / finalW).toFixed(1)); 
+                    }
+                } else {
+                    setPowerLoad("");
+                    if (!timeLockedState) {
+                        setBackTime("");
+                    }
+                }
+            };
+
+            const updateApp = (id, field, value) => {
+                setAppData(prev => {
+                    const current = prev[id] || { qty: 0, hrs: APPLIANCE_DB.find(a=>a.id === id).defHrs };
+                    let nextValue = Math.max(0, current[field] + value);
+                    if (field === 'qty' && nextValue === 0) { nextValue = 0; }
+                    const newState = { ...prev, [id]: { ...current, [field]: nextValue } };
+                    syncToEngine(newState, safetyMargin);
+                    return newState;
+                });
+            };
+
+            const toggleMargin = () => {
+                const nextMargin = !safetyMargin;
+                setSafetyMargin(nextMargin);
+                syncToEngine(appData, nextMargin);
+            };
+
+            // Central Engineering Engine
+            const configData = useMemo(() => {
+                const P = parseFloat(powerLoad);
+                const t = parseFloat(backTime);
+                if (!P || !t || P <= 0 || t <= 0) return { errorType: null, solutions: [] };
+
+                const INV_EFFICIENCY = 0.92;
+                const PV_EFFICIENCY = 0.70;
+                const PSH = 4; 
+                
+                const neededPi_kW = P / INV_EFFICIENCY / 1000;
+                const needed_batt_kWh = (P * t) / (INV_EFFICIENCY * 1000);
+                
+                const maxInverterParallel = selectedIP === "IP66" ? 9 : 6;
+                const rate = parseFloat(elecRate) || 0;
+                const cost = parseFloat(sysCost) || 0;
+                
+                const panel = PV_MODULE_DB[pvWattage] || PV_MODULE_DB["625"];
+
+                let allValidSols = [];
+
+                BATTERY_DB.forEach(batt => {
+                    if (preferredBatteries.length > 0 && !preferredBatteries.includes(batt.id)) return;
+
+                    INVERTER_DB[selectedIP].forEach(inv => {
+                        if (inv.volt !== batt.volt) return;
+
+                        const qty_inv = Math.ceil(neededPi_kW / inv.p_kw);
+                        
+                        if (qty_inv === 1 || (qty_inv > 1 && inv.isParallel && qty_inv <= maxInverterParallel)) {
+                            const qty_batt = Math.ceil(needed_batt_kWh / batt.cap);
+                            
+                            if (qty_batt <= 16) {
+                                
+                                const target_pv_kw_real = Math.max(neededPi_kW, needed_batt_kWh / PSH);
+                                const target_Qp = Math.ceil((target_pv_kw_real * 1000) / (panel.w * PV_EFFICIENCY));
+
+                                const max_series = Math.floor(inv.max_voc / panel.voc);
+                                const max_parallel_per_mppt = Math.floor(inv.max_isc / panel.isc);
+
+                                if (max_parallel_per_mppt >= 1) {
+                                    const max_panels_per_inv_physical = max_series * max_parallel_per_mppt * inv.mppt;
+                                    const max_panels_per_inv_power = Math.floor((inv.max_pv_kw * 1000) / panel.w);
+                                    
+                                    const actual_max_panels_per_inv = Math.min(max_panels_per_inv_physical, max_panels_per_inv_power);
+                                    const total_allowed_Qp = actual_max_panels_per_inv * qty_inv;
+
+                                    const final_Qp = Math.min(target_Qp, total_allowed_Qp);
+                                    const isPvLimited = target_Qp > total_allowed_Qp;
+
+                                    const totalBatteryCapkWh = qty_batt * batt.cap;
+                                    const actualBackupTime = ((totalBatteryCapkWh * INV_EFFICIENCY * 1000) / P).toFixed(1);
+                                    
+                                    const totalChargeA = inv.max_charge_a * qty_inv;
+                                    const exactChargeTime = ((qty_batt * batt.ah * 1.0) / totalChargeA).toFixed(1);
+
+                                    let roiYears = null, annualSavings = 0, roiData = [];
+                                    if (rate > 0 && cost > 0) {
+                                        const ac_kWh_used = (P * t) / 1000;
+                                        annualSavings = ac_kWh_used * rate * 365;
+                                        roiYears = (cost / annualSavings).toFixed(1);
+                                        for (let i = 1; i <= 5; i++) {
+                                            roiData.push({ year: i, savings: annualSavings * i, isProfit: (annualSavings * i) >= cost });
+                                        }
+                                    }
+
+                                    allValidSols.push({
+                                        id: `${inv.model}_i${qty_inv}_${batt.id}_b${qty_batt}`,
+                                        inverter: { ...inv, qty: qty_inv, total_kw: inv.p_kw * qty_inv },
+                                        battery: batt,
+                                        Qb: qty_batt,
+                                        totalBatteryCapkWh,
+                                        actualBackupTime,
+                                        exactChargeTime,
+                                        totalChargeA,
+                                        Qp: final_Qp, 
+                                        max_Qp: total_allowed_Qp, 
+                                        pvW: panel.w, 
+                                        pvArrayKw: (final_Qp * panel.w / 1000).toFixed(1),
+                                        maxPvArrayKw: (total_allowed_Qp * panel.w / 1000).toFixed(1),
+                                        pvLimited: isPvLimited,
+                                        loadP: P, 
+                                        targetTime: t,
+                                        roiYears, annualSavings, cost, rate, roiData
+                                    });
+                                }
+                            }
+                        }
+                    });
+                });
+
+                if (allValidSols.length === 0) {
+                    let voltMatch = false;
+                    if (preferredBatteries.length > 0) {
+                        const targetBatts = BATTERY_DB.filter(b => preferredBatteries.includes(b.id));
+                        voltMatch = targetBatts.some(batt => INVERTER_DB[selectedIP].some(inv => inv.volt === batt.volt));
+                    } else {
+                        voltMatch = true; 
+                    }
+                    return { errorType: voltMatch ? 'power' : 'voltage', solutions: [] };
+                }
+
+                // Algorithm to Ensure Scheme Diversity (Forced Different Inverters)
+                allValidSols.sort((a, b) => {
+                    if (a.inverter.qty !== b.inverter.qty) return a.inverter.qty - b.inverter.qty;
+                    if (a.Qb !== b.Qb) return a.Qb - b.Qb;
+                    return a.totalBatteryCapkWh - b.totalBatteryCapkWh;
+                });
+
+                const primary = allValidSols[0];
+                let uniqueAlts = [];
+                let seenModels = new Set([primary.inverter.model]);
+                let seenCombos = new Set([`${primary.inverter.model}_${primary.battery.id}`]);
+
+                // Try to find at least one different inverter model
+                const diffInvSol = allValidSols.find(s => s.inverter.model !== primary.inverter.model);
+                if (diffInvSol) {
+                    uniqueAlts.push(diffInvSol);
+                    seenModels.add(diffInvSol.inverter.model);
+                    seenCombos.add(`${diffInvSol.inverter.model}_${diffInvSol.battery.id}`);
+                }
+
+                // Fill the rest up to 3 alternatives
+                for (let s of allValidSols) {
+                    if (s.id === primary.id) continue;
+                    const comboKey = `${s.inverter.model}_${s.battery.id}`;
+                    if (!seenCombos.has(comboKey)) {
+                        uniqueAlts.push(s);
+                        seenCombos.add(comboKey);
+                    }
+                    if (uniqueAlts.length >= 3) break;
+                }
+
+                // Final sort of returned solutions for clean display
+                const finalSolutions = [primary, ...uniqueAlts].sort((a, b) => a.inverter.qty - b.inverter.qty || a.totalBatteryCapkWh - b.totalBatteryCapkWh);
+
+                return { errorType: null, solutions: finalSolutions };
+                
+            }, [powerLoad, backTime, selectedIP, pvWattage, preferredBatteries, elecRate, sysCost]);
+
+            useEffect(() => {
+                if (configData.solutions.length > 0) {
+                    setActiveSolId(configData.solutions[0].id);
+                } else {
+                    setActiveSolId(null);
+                }
+            }, [configData.solutions]);
+
+            const activeSolution = useMemo(() => {
+                return configData.solutions.find(s => s.id === activeSolId) || null;
+            }, [configData.solutions, activeSolId]);
+
+            return (
+                <div className="p-4 md:p-8 bg-[#090e17] min-h-screen font-sans">
+                    <div className="max-w-[1400px] mx-auto">
+                        
+                        {/* Header */}
+                        <header className="mb-12 flex flex-col md:flex-row md:justify-between md:items-start gap-6 border-b border-slate-800/80 pb-8 pt-4">
+                            <div className="flex flex-col md:flex-row items-start gap-6 w-full">
+                                <div className="h-20 w-20 bg-white p-3 rounded-2xl shadow-[0_0_30px_rgba(0,174,170,0.3)] border-2 border-marsriva/40 flex items-center justify-center transform hover:scale-105 transition-transform duration-300 flex-shrink-0">
+                                    <svg viewBox="0 0 200 200" className="h-full w-full" fill="#00aeaa">
+                                        <path d="M 75 25 L 125 25 L 155 85 L 108 85 L 100 65 L 92 85 L 45 85 Z" />
+                                        <path d="M 40 95 L 160 95 L 190 155 L 140 155 L 100 190 L 60 155 L 10 155 Z" />
+                                    </svg>
+                                </div>
+                                <div className="hidden md:block w-px h-16 bg-slate-700/50 mt-2"></div>
+                                <div className="flex flex-col justify-center">
+                                    <h1 className="text-2xl md:text-3xl font-black text-white tracking-wide uppercase flex items-center gap-3 mb-2">
+                                        MARSRIVA <span className="text-marsriva glow-text">ENERGY STORAGE SYSTEM</span>
+                                    </h1>
+                                    <h2 className="text-lg md:text-xl font-bold text-slate-200 tracking-wider flex items-center gap-3">
+                                        <div className="w-2 h-2 rounded-full bg-marsriva animate-pulse"></div>
+                                        SINGLE-PHASE LOW VOLTAGE CONFIGURATOR
+                                    </h2>
+                                </div>
+                            </div>
+                            <div className="flex flex-col items-end gap-2 md:mt-2 flex-shrink-0">
+                                <span className="text-marsriva text-[10px] font-black uppercase tracking-[0.2em] bg-marsriva/10 px-4 py-2 rounded-lg border border-marsriva/20 shadow-[0_0_10px_rgba(0,174,170,0.1)]">
+                                    ENGINEERING VALIDATION TOOL
+                                </span>
+                            </div>
+                        </header>
+
+                        <div className="grid lg:grid-cols-12 gap-10">
+                            
+                            {/* LEFT COLUMN: Input Parameters */}
+                            <div className="lg:col-span-4 space-y-8">
+                                
+                                {/* 1. Load Profile */}
+                                <div className="glass-panel p-8 rounded-3xl relative overflow-hidden border-t border-t-slate-700/50">
+                                    <div className="absolute top-0 right-0 w-48 h-48 bg-marsriva/10 rounded-full blur-3xl -mr-16 -mt-16 pointer-events-none"></div>
+                                    <h2 className="text-[12px] font-black text-white mb-8 flex items-center gap-3 uppercase tracking-[0.2em] border-b border-slate-700/50 pb-4">
+                                        <div className="w-2 h-2 bg-marsriva rounded-full shadow-[0_0_8px_#00aeaa]"></div>
+                                        CORE PARAMETERS
+                                    </h2>
+                                    <div className="space-y-7 relative z-10">
+                                        
+                                        <div className="group relative z-20">
+                                            <div className="flex justify-between items-center mb-4 border-b border-slate-700/50 pb-3">
+                                                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block group-focus-within:text-marsriva transition-colors">
+                                                    SYSTEM LOAD PROFILE
+                                                </label>
+                                                <button 
+                                                    onClick={() => setCalcMode(calcMode === 'manual' ? 'smart' : 'manual')}
+                                                    className={`text-[9px] font-black tracking-widest uppercase flex items-center gap-1.5 px-3 py-1.5 rounded-md transition-all border-2 ${calcMode === 'smart' ? 'text-orange-400 bg-orange-400/10 border-orange-400/50 hover:bg-orange-400/20 shadow-[0_0_15px_rgba(246,153,63,0.3)] animate-pulse hover:animate-none' : 'text-marsriva bg-marsriva/10 border-marsriva/50 shadow-[0_0_15px_rgba(0,174,170,0.2)] hover:bg-marsriva/20'}`}
+                                                >
+                                                    {calcMode === 'manual' ? (
+                                                        <><svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" /></svg> SMART MATRIX</>
+                                                    ) : (
+                                                        <><svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg> MANUAL OVERRIDE</>
+                                                    )}
+                                                </button>
+                                            </div>
+                                            
+                                            {calcMode === 'manual' ? (
+                                                <div className="space-y-5 animate-in fade-in duration-500">
+                                                    <div>
+                                                        <label className="text-[9px] text-slate-500 uppercase tracking-widest mb-1.5 block">PEAK LOAD (WATTS)</label>
+                                                        <input type="number" value={powerLoad} onChange={e => setPowerLoad(e.target.value)} className="w-full bg-slate-900/80 border border-slate-700 rounded-xl px-5 py-4 outline-none focus:border-marsriva shadow-inner text-xl font-bold text-white transition-all placeholder-slate-600" placeholder="e.g. 5000" />
+                                                    </div>
+                                                    <div>
+                                                        <label className="text-[9px] text-slate-500 uppercase tracking-widest mb-1.5 block">BACKUP DURATION (HOURS)</label>
+                                                        <input type="number" value={backTime} onChange={e => setBackTime(e.target.value)} className="w-full bg-slate-900/80 border border-slate-700 rounded-xl px-5 py-4 outline-none focus:border-marsriva shadow-inner text-xl font-bold text-white transition-all placeholder-slate-600" placeholder="e.g. 4" />
+                                                    </div>
+                                                </div>
+                                            ) : (
+                                                <div className="bg-[#0b111a] border border-slate-700 rounded-2xl overflow-hidden shadow-2xl flex flex-col transition-all duration-500 animate-in fade-in">
+                                                    
+                                                    <div className="p-4 bg-gradient-to-r from-[#131c2c] to-[#0b111a] border-b border-slate-700/80 flex justify-between items-center relative overflow-hidden">
+                                                        <div className="absolute top-0 right-0 w-32 h-32 bg-marsriva/5 rounded-full blur-2xl -mr-10 -mt-10 pointer-events-none"></div>
+                                                        <div>
+                                                            <p className="text-[9px] font-bold text-slate-500 uppercase tracking-widest mb-1">COMPUTED PEAK</p>
+                                                            <span className="text-xl font-black text-white glow-text">
+                                                                {powerLoad || 0} <span className="text-xs font-normal text-slate-500 italic">W</span>
+                                                            </span>
+                                                        </div>
+                                                        <div className="text-right">
+                                                            <p className="text-[9px] font-bold text-slate-500 uppercase tracking-widest mb-1">EQUIV. AUTONOMY</p>
+                                                            <span className={`text-xl font-black ${isTimeLocked ? 'text-orange-400' : 'text-emerald-400'}`}>
+                                                                {backTime || 0} <span className="text-xs font-normal text-slate-500 italic">Hrs</span>
+                                                            </span>
+                                                        </div>
+                                                    </div>
+
+                                                    <div className="px-3 py-2 bg-slate-900/50 border-b border-slate-800 flex items-center justify-between">
+                                                        <div className="flex-1 overflow-x-auto hide-scrollbar mr-3">
+                                                            <div className="flex gap-1.5 snap-x">
+                                                                {CATEGORIES.map(cat => (
+                                                                    <button key={cat} onClick={() => setActiveCat(cat)} className={`px-2.5 py-1.5 rounded-md text-[9px] font-bold tracking-wider uppercase transition-colors whitespace-nowrap snap-start flex-shrink-0 ${activeCat === cat ? 'bg-slate-700 text-white shadow-sm' : 'text-slate-500 hover:text-slate-300 hover:bg-slate-800/50'}`}>
+                                                                        {cat}
+                                                                    </button>
+                                                                ))}
+                                                            </div>
+                                                        </div>
+                                                        <label className="flex flex-shrink-0 items-center gap-2 cursor-pointer group" onClick={toggleMargin}>
+                                                            <span className={`text-[9px] font-bold uppercase tracking-widest transition-colors ${safetyMargin ? 'text-marsriva' : 'text-slate-500'}`}>+20% Mgn</span>
+                                                            <div className={`w-7 h-3.5 rounded-full relative transition-colors ${safetyMargin ? 'bg-marsriva' : 'bg-slate-700'}`}>
+                                                                <div className={`w-2.5 h-2.5 bg-white rounded-full absolute top-[2px] transition-all ${safetyMargin ? 'left-[16px]' : 'left-[2px]'}`}></div>
+                                                            </div>
+                                                        </label>
+                                                    </div>
+
+                                                    <div className="max-h-[260px] overflow-y-auto p-2 space-y-1 custom-scrollbar bg-[#090d14]">
+                                                        {APPLIANCE_DB.filter(app => activeCat === 'All' || app.cat === activeCat).map(app => {
+                                                            const data = appData[app.id] || { qty: 0, hrs: app.defHrs };
+                                                            const isActive = data.qty > 0;
+                                                            return (
+                                                                <div key={app.id} className={`flex flex-col p-2.5 rounded-xl transition-colors border ${isActive ? 'bg-slate-800/40 border-slate-600/50' : 'border-transparent hover:bg-slate-800/20'}`}>
+                                                                    <div className="flex items-center justify-between">
+                                                                        <div className="flex items-center gap-3">
+                                                                            <div className={`w-8 h-8 rounded-lg flex items-center justify-center transition-all ${isActive ? 'bg-marsriva/20 text-marsriva border border-marsriva/30 shadow-[0_0_10px_rgba(0,174,170,0.2)]' : 'bg-slate-800 border border-slate-700 text-slate-500'}`}>
+                                                                                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d={app.icon} /></svg>
+                                                                            </div>
+                                                                            <div>
+                                                                                <p className={`text-xs font-bold transition-colors ${isActive ? 'text-white' : 'text-slate-300'}`}>{app.name}</p>
+                                                                                <p className="text-[9px] text-slate-500 font-medium tracking-wider">{app.w}W | {app.cat}</p>
+                                                                            </div>
+                                                                        </div>
+                                                                        
+                                                                        <div className="flex items-center gap-2 bg-[#05080f] rounded-lg border border-slate-700 p-0.5">
+                                                                            <button onClick={() => updateApp(app.id, 'qty', -1)} className="w-6 h-6 flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-700 rounded transition-colors text-lg font-medium leading-none">-</button>
+                                                                            <span className={`text-xs font-black w-4 text-center ${isActive ? 'text-marsriva' : 'text-slate-500'}`}>{data.qty}</span>
+                                                                            <button onClick={() => updateApp(app.id, 'qty', 1)} className="w-6 h-6 flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-700 rounded transition-colors text-lg font-medium leading-none">+</button>
+                                                                        </div>
+                                                                    </div>
+                                                                    
+                                                                    {isActive && (
+                                                                        <div className="mt-2 pt-2 border-t border-slate-700/50 flex justify-between items-center px-1 animate-in slide-in-from-top-1 fade-in duration-300">
+                                                                            <span className="text-[9px] text-slate-400 font-bold uppercase tracking-widest flex items-center gap-1"><svg className="w-3 h-3 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg> Daily Usage Runtime</span>
+                                                                            <div className="flex items-center gap-2">
+                                                                                <button onClick={() => updateApp(app.id, 'hrs', -1)} className="text-slate-500 hover:text-white px-1.5">-</button>
+                                                                                <span className="text-[10px] font-bold text-white w-8 text-center bg-slate-900 rounded py-0.5 border border-slate-700">{data.hrs}h</span>
+                                                                                <button onClick={() => updateApp(app.id, 'hrs', 1)} className="text-slate-500 hover:text-white px-1.5">+</button>
+                                                                            </div>
+                                                                        </div>
+                                                                    )}
+                                                                </div>
+                                                            )
+                                                        })}
+                                                    </div>
+
+                                                    <div className="p-4 bg-[#070b12] border-t border-slate-800 flex items-center justify-between transition-colors duration-500">
+                                                        <div>
+                                                            <label className="text-[10px] text-slate-400 uppercase tracking-widest font-bold block mb-1">TARGET AUTONOMY</label>
+                                                            <p className="text-[9px] text-slate-500 italic">Manual override backup hours</p>
+                                                        </div>
+                                                        <div className="flex items-center gap-3">
+                                                            {isTimeLocked && (
+                                                                <button 
+                                                                    onClick={() => { setIsTimeLocked(false); syncToEngine(appData, safetyMargin, true); }} 
+                                                                    className="text-[9px] font-bold uppercase tracking-widest px-3 py-1.5 bg-marsriva/10 text-marsriva border border-marsriva/30 rounded shadow-[0_0_10px_rgba(0,174,170,0.2)] hover:bg-marsriva/20 transition-all animate-pulse hover:animate-none flex items-center gap-1"
+                                                                >
+                                                                    <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+                                                                    Auto Calc
+                                                                </button>
+                                                            )}
+                                                            <div className="relative">
+                                                                <input 
+                                                                    type="number" 
+                                                                    value={backTime} 
+                                                                    onChange={e => {
+                                                                        setBackTime(e.target.value);
+                                                                        setIsTimeLocked(true);
+                                                                    }} 
+                                                                    className={`w-24 bg-slate-900 border ${isTimeLocked ? 'border-orange-500/80 text-orange-400 shadow-[0_0_15px_rgba(249,115,22,0.2)]' : 'border-slate-700 text-white focus:border-marsriva focus:shadow-[0_0_15px_rgba(0,174,170,0.2)]'} rounded-lg pl-3 pr-7 py-2 outline-none text-lg font-black text-right transition-all duration-300`} 
+                                                                    placeholder="0" 
+                                                                />
+                                                                <span className="absolute right-2.5 top-3 text-[10px] text-slate-500 font-bold italic pointer-events-none">Hrs</span>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+
+                                                </div>
+                                            )}
+                                            
+                                            <p className="text-[9px] text-slate-500 mt-3 flex items-start gap-1.5 leading-relaxed bg-slate-800/30 p-2.5 rounded-lg border border-slate-700/30">
+                                                <svg className="w-3.5 h-3.5 text-marsriva flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                                                <span>* The calculated load power is for reference only. For exact power consumption, please refer to the specification manuals of your specific appliances.</span>
+                                            </p>
+                                            
+                                        </div>
+                                        
+                                        <div className="relative z-50">
+                                            <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block mb-2 flex justify-between">
+                                                <span>PREFERRED BATTERY TIER</span>
+                                                <span className="text-marsriva italic opacity-80">(OPTIONAL)</span>
+                                            </label>
+                                            <MultiSelect 
+                                                options={BATTERY_DB} 
+                                                selected={preferredBatteries} 
+                                                onChange={setPreferredBatteries} 
+                                                placeholder="Auto-Select Optimal Base"
+                                            />
+                                            <p className="text-[9px] text-slate-500 mt-2 italic">Select specific modules to force constraints. Leave blank for engine auto-optimization.</p>
+                                        </div>
+
+                                        <div>
+                                            <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block mb-2">PV MODULE WATTAGE (W)</label>
+                                            <div className="select-wrapper">
+                                                <select value={pvWattage} onChange={e => setPvWattage(e.target.value)} className="w-full bg-slate-900/80 border border-slate-700 rounded-xl px-5 py-4 outline-none text-sm font-bold text-white cursor-pointer focus:border-marsriva transition-all appearance-none shadow-inner">
+                                                    <option value="450" className="bg-slate-800">450W Module</option>
+                                                    <option value="500" className="bg-slate-800">500W Module</option>
+                                                    <option value="550" className="bg-slate-800">550W Module</option>
+                                                    <option value="600" className="bg-slate-800">600W Module</option>
+                                                    <option value="625" className="bg-slate-800">625W Module</option>
+                                                </select>
+                                            </div>
+                                        </div>
+                                        <div>
+                                            <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block mb-3">ENVIRONMENT RATING</label>
+                                            <div className="flex gap-3 p-1.5 bg-slate-900/60 rounded-2xl border border-slate-700/80 shadow-inner">
+                                                {["IP20", "IP66"].map(ip => (
+                                                    <button key={ip} onClick={() => setSelectedIP(ip)} className={`flex-1 py-3 rounded-xl text-[12px] font-black uppercase tracking-widest transition-all duration-300 ${selectedIP === ip ? "bg-marsriva text-white shadow-[0_0_15px_rgba(0,174,170,0.4)]" : "text-slate-500 hover:text-slate-300 hover:bg-slate-800/50"}`}>{ip}</button>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="glass-panel p-6 rounded-3xl relative overflow-hidden border-t border-t-slate-700/50 mt-8">
+                                    <h2 className="text-[11px] font-black text-white mb-5 flex items-center gap-2 uppercase tracking-[0.2em] border-b border-slate-700/50 pb-3">
+                                        <svg className="w-4 h-4 text-marsriva" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z" /></svg>
+                                        ENGINEERING ASSUMPTIONS
+                                    </h2>
+                                    <div className="space-y-4">
+                                        <div>
+                                            <div className="flex justify-between items-center mb-1">
+                                                <span className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">Inverter Efficiency</span>
+                                                <span className="text-[10px] text-white font-black bg-slate-800 border border-slate-700 px-2 py-1 rounded">92%</span>
+                                            </div>
+                                            <p className="text-[9px] text-slate-500 italic">DC to AC conversion loss accounted for in sizing.</p>
+                                        </div>
+                                        <div>
+                                            <div className="flex justify-between items-center mb-1">
+                                                <span className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">PV Derating Factor</span>
+                                                <span className="text-[10px] text-white font-black bg-slate-800 border border-slate-700 px-2 py-1 rounded">70%</span>
+                                            </div>
+                                            <p className="text-[9px] text-slate-500 italic">Accounts for temperature coefficient, soiling, and line loss.</p>
+                                        </div>
+                                        <div>
+                                            <div className="flex justify-between items-center mb-1">
+                                                <span className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">Battery Max DoD</span>
+                                                <span className="text-[10px] text-marsriva font-black bg-marsriva/10 border border-marsriva/30 px-2 py-1 rounded shadow-[0_0_8px_rgba(0,174,170,0.2)]">100%</span>
+                                            </div>
+                                            <p className="text-[9px] text-slate-500 italic">LiFePO4 full depth of discharge capability utilized.</p>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="glass-panel p-8 md:p-10 rounded-3xl border-t-4 border-t-marsriva relative overflow-hidden group mt-8">
+                                    <h2 className="text-[12px] font-black text-white mb-6 flex items-center gap-3 uppercase tracking-[0.2em] border-b border-slate-700/50 pb-4">
+                                        <div className="w-2 h-2 bg-emerald-500 rounded-full shadow-[0_0_8px_#10b981]"></div>
+                                        FINANCIAL PARAMETERS
+                                    </h2>
+                                    <div className="grid grid-cols-2 gap-5">
+                                        <div className="group">
+                                            <label className="text-[9px] font-bold text-slate-500 uppercase tracking-widest block mb-2 group-focus-within:text-marsriva transition-colors">GRID RATE ($/kWh)</label>
+                                            <input type="number" step="0.01" value={elecRate} onChange={e => setElecRate(e.target.value)} className="w-full bg-slate-900/80 border border-slate-700 rounded-xl px-4 py-3 outline-none focus:border-marsriva focus:ring-1 focus:ring-marsriva shadow-inner text-lg font-bold text-white transition-colors placeholder-slate-600" placeholder="0.15" />
+                                        </div>
+                                        <div className="group">
+                                            <label className="text-[9px] font-bold text-slate-500 uppercase tracking-widest block mb-2 group-focus-within:text-marsriva transition-colors">SYSTEM COST ($)</label>
+                                            <input type="number" value={sysCost} onChange={e => setSysCost(e.target.value)} className="w-full bg-slate-900/80 border border-slate-700 rounded-xl px-4 py-3 outline-none focus:border-marsriva focus:ring-1 focus:ring-marsriva shadow-inner text-lg font-bold text-white transition-colors placeholder-slate-600" placeholder="5000" />
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* RIGHT COLUMN: Results Display */}
+                            <div className="lg:col-span-8">
+                                
+                                { (!powerLoad || !backTime) ? (
+                                    <div className="h-full min-h-[700px] border-2 border-slate-800/80 border-dashed rounded-3xl flex flex-col items-center justify-center text-slate-600 bg-slate-900/30 group hover:border-marsriva/30 transition-colors duration-500">
+                                        <svg className="w-16 h-16 mb-6 opacity-20 group-hover:opacity-50 group-hover:text-marsriva transition-all duration-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" /></svg>
+                                        <p className="text-sm font-black tracking-[0.3em] uppercase text-slate-500 group-hover:text-slate-300">SYSTEM STANDBY</p>
+                                        <p className="text-[11px] mt-4 italic text-slate-600 font-medium tracking-widest">Awaiting Parameters to Ignite Engine...</p>
+                                    </div>
+                                ) : configData.errorType === 'voltage' ? (
+                                    <div className="bg-[#1a0f12] p-10 rounded-3xl border border-red-900/50 flex gap-6 items-start shadow-2xl">
+                                        <div className="text-red-500 mt-1 bg-red-500/10 p-3 rounded-full"><svg className="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg></div>
+                                        <div>
+                                            <p className="text-red-400 font-black tracking-[0.15em] uppercase text-sm mb-3">VOLTAGE MISMATCH</p>
+                                            <p className="text-slate-400 text-sm leading-relaxed">The preferred battery selections are structurally incompatible with the <strong className="text-white text-base px-2">{selectedIP}</strong> inverter series. Reconfiguration required.</p>
+                                        </div>
+                                    </div>
+                                ) : configData.errorType === 'power' ? (
+                                    <div className="bg-[#1a140d] p-10 rounded-3xl border border-orange-900/50 flex gap-6 items-start shadow-2xl">
+                                        <div className="text-orange-500 mt-1 bg-orange-500/10 p-3 rounded-full"><svg className="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg></div>
+                                        <div>
+                                            <p className="text-orange-400 font-black tracking-[0.15em] uppercase text-sm mb-3">SYSTEM LIMIT EXCEEDED</p>
+                                            <p className="text-slate-400 text-sm leading-relaxed">The load or capacity requirements exceed the physical limits of all available architectures in this configuration. (e.g. requires more than 16 batteries in parallel, or exceeds max parallel inverter capacity). Please reduce the load/time or consult engineering.</p>
+                                        </div>
+                                    </div>
+                                ) : activeSolution && (
+                                    <div className="space-y-8 animate-in fade-in slide-in-from-bottom-6">
+                                        
+                                        <div className="glass-panel p-6 rounded-3xl bg-[#0c121e]">
+                                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] mb-4 ml-2 flex items-center gap-2">
+                                                <svg className="w-4 h-4 text-marsriva" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                                                Available System Configurations
+                                            </p>
+                                            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+                                                {configData.solutions.map((sol, index) => {
+                                                    const isActive = sol.id === activeSolId;
+                                                    return (
+                                                        <div 
+                                                            key={sol.id}
+                                                            onClick={() => setActiveSolId(sol.id)}
+                                                            className={`solution-card relative p-5 rounded-2xl border cursor-pointer flex flex-col justify-between ${isActive ? 'active' : 'bg-[#131c2c] border-slate-700/50'}`}
+                                                        >
+                                                            {index === 0 && <span className="absolute -top-2 left-4 bg-marsriva text-white text-[8px] font-black uppercase tracking-widest px-2 py-0.5 rounded shadow-sm">Optimum Match</span>}
+                                                            
+                                                            <div>
+                                                                <h3 className="text-white font-black truncate text-sm mb-1">{sol.inverter.model}</h3>
+                                                                <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">{sol.inverter.qty}x Units | {sol.inverter.total_kw.toFixed(1)}kW</p>
+                                                            </div>
+                                                            
+                                                            <div className="mt-4 pt-3 border-t border-slate-700/50">
+                                                                <h4 className="text-emerald-400 font-bold text-[11px] truncate">{sol.Qb}x {sol.battery.name}</h4>
+                                                                <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-1">Cap: {sol.totalBatteryCapkWh.toFixed(1)} kWh</p>
+                                                            </div>
+
+                                                            <div className="mt-4 pt-3 border-t border-slate-700/50 flex justify-between text-[10px] font-bold text-slate-300">
+                                                                <span className="flex items-center gap-1" title="Est. Charge Time"><svg className="w-3 h-3 text-sky-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg> ~{sol.exactChargeTime}h</span>
+                                                                <span className="flex items-center gap-1" title="Est. Backup Time"><svg className="w-3 h-3 text-marsriva" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" /></svg> {sol.actualBackupTime}h</span>
+                                                            </div>
+                                                        </div>
+                                                    )
+                                                })}
+                                            </div>
+                                        </div>
+
+                                        <div className="glass-panel p-8 md:p-10 rounded-3xl border-t-4 border-t-marsriva relative overflow-hidden group">
+                                            <div className="absolute right-0 top-0 opacity-5 -mt-12 -mr-12 group-hover:opacity-[0.08] transition-opacity duration-700 pointer-events-none">
+                                                <svg className="w-96 h-96" fill="currentColor" viewBox="0 0 24 24"><path d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
+                                            </div>
+                                            
+                                            <div className="flex items-center gap-4 mb-6">
+                                                <span className="text-[11px] font-black text-slate-800 bg-marsriva px-4 py-1.5 rounded-md uppercase tracking-[0.2em] shadow-[0_0_10px_#00aeaa]">ACTIVE SOLUTION</span>
+                                                {activeSolution.inverter.qty > 1 && (
+                                                    <span className="text-marsriva text-[10px] font-bold uppercase tracking-widest flex items-center gap-1.5 bg-marsriva/10 px-3 py-1 rounded-md border border-marsriva/30"><div className="w-2 h-2 rounded-full bg-marsriva animate-pulse"></div>PARALLEL ACTIVE</span>
+                                                )}
+                                            </div>
+                                            
+                                            <div className="grid lg:grid-cols-12 gap-8 items-center relative z-10">
+                                                
+                                                <div className="lg:col-span-8 flex flex-col min-w-0 space-y-5">
+                                                    <p className="text-3xl md:text-4xl lg:text-[2.75rem] font-black text-white tracking-tight whitespace-nowrap truncate leading-tight glow-text drop-shadow-2xl pb-1" title={activeSolution.inverter.model}>
+                                                        {activeSolution.inverter.model}
+                                                    </p>
+                                                    <div className="flex flex-wrap items-center gap-3">
+                                                        <span className="px-3 py-1.5 bg-slate-800/80 border border-slate-700 rounded-lg text-slate-300 text-[11px] font-bold tracking-widest uppercase">{activeSolution.inverter.p_kw} kW Base</span>
+                                                        <span className="px-3 py-1.5 bg-slate-800/80 border border-slate-700 rounded-lg text-slate-300 text-[11px] font-bold tracking-widest uppercase">{activeSolution.inverter.volt}V System</span>
+                                                    </div>
+                                                    
+                                                    <div className="mt-6 pt-5 border-t border-slate-700/50 bg-[#070b12] p-4 rounded-xl border-l-2 border-l-emerald-500">
+                                                        <p className="text-sm md:text-base font-medium text-slate-300 flex items-center flex-wrap gap-2">
+                                                            <span className="font-bold text-slate-500 uppercase tracking-widest text-[10px] mr-3">STORAGE REQUIRED:</span>
+                                                            <strong className="text-emerald-400 text-xl font-black">{activeSolution.Qb}</strong> 
+                                                            <span className="text-slate-500 text-sm">x</span> 
+                                                            <span className="text-white tracking-wide">{activeSolution.battery.name}</span>
+                                                        </p>
+                                                    </div>
+                                                </div>
+
+                                                <div className="lg:col-span-4 bg-[#070b12] p-6 rounded-2xl border border-slate-800 shadow-inner flex flex-col justify-center items-center lg:items-end text-center lg:text-right group-hover:border-marsriva/30 transition-colors duration-500 h-full">
+                                                    <p className="text-[10px] font-bold text-slate-500 uppercase tracking-[0.2em] mb-2">QUANTITY</p>
+                                                    <p className="text-6xl font-black text-white">{activeSolution.inverter.qty}<span className="text-base font-normal text-slate-500 ml-2 italic">Units</span></p>
+                                                    <div className="mt-4 pt-4 border-t border-slate-800 w-full text-center lg:text-right">
+                                                        <p className="text-[10px] text-slate-500 uppercase tracking-widest mb-1.5">TOTAL OUTPUT</p>
+                                                        <p className="text-2xl text-marsriva font-black glow-text">{activeSolution.inverter.total_kw.toFixed(1)} kW</p>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div className="glass-panel p-8 rounded-3xl relative overflow-hidden border-t border-t-slate-700/50">
+                                            
+                                            <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-10 gap-6 relative z-20 border-b border-slate-800/80 pb-6">
+                                                <p className="text-[12px] font-black text-slate-300 uppercase tracking-[0.2em] flex items-center gap-2">
+                                                    <div className="w-1.5 h-1.5 rounded-full bg-blue-500"></div> LIVE SYSTEM TOPOLOGY
+                                                </p>
+                                                
+                                                <div className="flex items-center gap-3">
+                                                    <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">SIMULATE:</span>
+                                                    <div 
+                                                        className="toggle-switch" 
+                                                        onClick={() => setIsOutage(!isOutage)}
+                                                        style={{ backgroundColor: isOutage ? '#00aeaa' : '#334155' }}
+                                                    >
+                                                        <div 
+                                                            className="absolute text-white/80 w-full h-full flex items-center justify-between px-3 z-0"
+                                                            style={{ paddingLeft: isOutage ? '12px' : '35px', paddingRight: isOutage ? '35px' : '12px' }}
+                                                        >
+                                                            <span>{isOutage ? 'OUTAGE' : 'ACTIVE'}</span>
+                                                        </div>
+                                                        <div 
+                                                            className="toggle-knob z-10"
+                                                            style={{ left: isOutage ? '110px' : '6px' }}
+                                                        ></div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            
+                                            <div className="relative h-[460px] w-full flex items-center justify-center mt-4">
+                                                <svg className="absolute inset-0 w-full h-full pointer-events-none z-0">
+                                                    <line x1="12%" y1="45%" x2="50%" y2="45%" className="power-line-bg" />
+                                                    {!isOutage && <line x1="12%" y1="45%" x2="50%" y2="45%" className="power-flow-grid animate-energy-flow" />}
+                                                    {isOutage && <line x1="12%" y1="45%" x2="50%" y2="45%" className="power-line-error" />}
+                                                    
+                                                    <line x1="50%" y1="10%" x2="50%" y2="45%" className="power-line-bg" />
+                                                    <line x1="50%" y1="10%" x2="50%" y2="45%" className="power-flow-pv animate-energy-flow" />
+                                                    
+                                                    <line x1="50%" y1="45%" x2="88%" y2="45%" className="power-line-bg" />
+                                                    <line x1="50%" y1="45%" x2="88%" y2="45%" className="power-flow-load animate-energy-flow" />
+                                                    
+                                                    <line x1="50%" y1="45%" x2="50%" y2="85%" className="power-line-bg" />
+                                                    <line x1="50%" y1="45%" x2="50%" y2="85%" className={`power-flow-battery ${isOutage ? 'animate-energy-flow-reverse' : 'animate-energy-flow'}`} />
+                                                </svg>
+
+                                                <div className="absolute top-[45%] left-[12%] transform -translate-x-1/2 -translate-y-1/2 flex flex-col items-center">
+                                                    <div className={`w-16 h-16 bg-slate-900 border-2 rounded-2xl flex items-center justify-center transition-all duration-500 ${isOutage ? 'border-red-900/50 shadow-[0_0_20px_rgba(239,68,68,0.1)]' : 'border-blue-500/50 shadow-[0_0_20px_rgba(59,130,246,0.3)] animate-neon-pulse'}`}>
+                                                        <svg className={`w-8 h-8 ${isOutage ? 'text-slate-600' : 'text-blue-400 glow-text-blue'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
+                                                    </div>
+                                                    <div className="mt-4 text-center">
+                                                        <p className="text-[11px] font-black text-white tracking-[0.2em] uppercase">GRID</p>
+                                                        <p className={`text-[10px] mt-1 font-bold tracking-widest ${isOutage ? 'text-red-500' : 'text-blue-400'}`}>{isOutage ? 'Disconnected' : 'Active'}</p>
+                                                    </div>
+                                                </div>
+
+                                                <div className="absolute top-[10%] left-[50%] transform -translate-x-1/2 -translate-y-1/2 flex flex-col items-center">
+                                                    <div className="w-16 h-16 bg-slate-900 border border-marsriva/30 rounded-2xl flex items-center justify-center shadow-[0_0_20px_rgba(0,174,170,0.15)] hover:shadow-[0_0_30px_#00aeaa] transition-all duration-500 border-t-marsriva">
+                                                        <svg className="w-8 h-8 text-marsriva glow-text" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" /></svg>
+                                                    </div>
+                                                    <div className="mt-4 text-center">
+                                                        <p className="text-[11px] font-black text-white tracking-[0.2em] uppercase">SOLAR PV</p>
+                                                        <p className="text-[10px] text-marsriva mt-1.5 font-bold tracking-widest bg-marsriva/10 px-2 py-1 rounded border border-marsriva/20">
+                                                            {activeSolution.Qp}x Panels • {(activeSolution.Qp * activeSolution.pvW / 1000).toFixed(1)} kW
+                                                        </p>
+                                                    </div>
+                                                </div>
+
+                                                <div className="absolute top-[45%] left-[50%] transform -translate-x-1/2 -translate-y-1/2 flex flex-col items-center z-20">
+                                                    <div className="w-24 h-24 bg-[#0d1522] border-4 border-slate-700/80 rounded-[2rem] flex items-center justify-center shadow-[0_0_30px_rgba(0,0,0,0.8)] hover:border-marsriva/50 transition-colors duration-500">
+                                                        <svg className="w-12 h-12 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
+                                                    </div>
+                                                    <div className="mt-4 text-center flex flex-col items-center">
+                                                        <p className="text-[11px] font-black text-slate-800 tracking-[0.2em] bg-white px-4 py-1.5 rounded-full shadow-[0_0_15px_rgba(255,255,255,0.2)]">INVERTER</p>
+                                                        <p className="text-[10px] text-slate-300 mt-2 font-bold tracking-widest bg-slate-900/80 px-2.5 py-1 rounded border border-slate-700 truncate max-w-[140px]">
+                                                            {activeSolution.inverter.model}
+                                                        </p>
+                                                    </div>
+                                                </div>
+
+                                                <div className="absolute top-[45%] left-[88%] transform -translate-x-1/2 -translate-y-1/2 flex flex-col items-center">
+                                                    <div className="w-16 h-16 bg-slate-900 border border-orange-500/30 rounded-2xl flex items-center justify-center shadow-[0_0_20px_rgba(245,158,11,0.15)] hover:shadow-[0_0_30px_rgba(245,158,11,0.4)] transition-all duration-500 border-t-orange-500">
+                                                        <svg className="w-8 h-8 text-orange-400 glow-text" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" /></svg>
+                                                    </div>
+                                                    <div className="mt-4 text-center">
+                                                        <p className="text-[11px] font-black text-white tracking-[0.2em] uppercase">AC LOAD</p>
+                                                        <p className="text-[10px] text-orange-400 mt-1 font-bold tracking-widest">{activeSolution.loadP} W</p>
+                                                    </div>
+                                                </div>
+
+                                                <div className="absolute top-[85%] left-[50%] transform -translate-x-1/2 -translate-y-1/2 flex flex-col items-center">
+                                                    <div className="w-[72px] h-12 bg-slate-900 border border-emerald-500/30 rounded-xl flex items-center justify-center shadow-[0_0_20px_rgba(16,185,129,0.15)] hover:shadow-[0_0_30px_rgba(16,185,129,0.4)] relative transition-all duration-500 border-b-emerald-500">
+                                                        <div className="absolute -right-1.5 top-[12px] w-1.5 h-5 bg-emerald-500/50 rounded-r-md"></div>
+                                                        <div className="flex gap-[3px]"><div className="w-3 h-6 bg-emerald-400 rounded-sm"></div><div className="w-3 h-6 bg-emerald-400 rounded-sm"></div><div className="w-3 h-6 bg-emerald-400 rounded-sm"></div></div>
+                                                    </div>
+                                                    <div className="mt-4 text-center">
+                                                        <p className="text-[11px] font-black text-white tracking-[0.2em] uppercase">BATTERY</p>
+                                                        <p className="text-[10px] text-emerald-400 mt-1.5 font-bold tracking-widest bg-emerald-900/20 px-2 py-1 rounded border border-emerald-800/50">
+                                                            {activeSolution.battery.volt}V • {activeSolution.totalBatteryCapkWh.toFixed(1)} kWh
+                                                        </p>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div className="grid md:grid-cols-2 gap-8">
+                                            
+                                            {/* 全新光伏配置展示面板 */}
+                                            <div className="glass-panel p-8 md:p-10 rounded-3xl flex flex-col justify-between border-t border-t-slate-700/50">
+                                                 <div>
+                                                     <div className="flex justify-between items-center mb-8 border-b border-slate-700/50 pb-4">
+                                                         <p className="text-[11px] font-bold text-slate-400 uppercase tracking-[0.2em]">SOLAR PV SETUP</p>
+                                                         <span className="text-[10px] text-slate-400 uppercase tracking-widest bg-slate-800 px-3 py-1.5 rounded-md font-bold">Ref: {activeSolution.pvW}W</span>
+                                                     </div>
+                                                     
+                                                     <div className="flex items-end gap-4 mb-2">
+                                                         <p className="text-5xl font-black text-white">{activeSolution.Qp}<span className="text-base font-normal text-slate-500 ml-2 italic">pcs</span></p>
+                                                         <div className="mb-1.5">
+                                                             <span className="text-[9px] text-slate-500 uppercase tracking-widest block font-bold">Req. For Load</span>
+                                                             <span className="text-sm font-bold text-marsriva">{activeSolution.pvArrayKw} kWp</span>
+                                                         </div>
+                                                     </div>
+                                                     
+                                                     <div className="mt-8 pt-5 border-t border-slate-700/50">
+                                                         <div className="flex justify-between items-center mb-1">
+                                                             <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Max Connectable Capacity</p>
+                                                             <p className="text-xl font-black text-sky-400">{activeSolution.max_Qp} <span className="text-xs font-normal italic text-slate-500">pcs</span></p>
+                                                         </div>
+                                                         <p className="text-xs font-bold text-sky-400/80 mb-4">{activeSolution.maxPvArrayKw} kWp Physical Limit</p>
+
+                                                         <p className="text-[9px] text-slate-500 flex items-start gap-1.5 leading-relaxed bg-slate-800/30 p-2.5 rounded-lg border border-slate-700/30">
+                                                             <svg className="w-3.5 h-3.5 text-sky-400 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                                                             <span>* Max allowable PV capacity is based on inverter physical limits. Actual installation must consider available roof space and local solar irradiance.</span>
+                                                         </p>
+
+                                                         {activeSolution.pvLimited && (
+                                                             <p className="text-[9px] text-orange-400 mt-3 uppercase tracking-widest flex items-center gap-1.5 bg-orange-900/20 p-2.5 rounded border border-orange-500/30 font-bold">
+                                                                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
+                                                                 WARNING: LOAD REQUIRES MORE PV THAN INVERTER ALLOWS
+                                                             </p>
+                                                         )}
+                                                     </div>
+                                                 </div>
+                                            </div>
+
+                                            <div className="bg-[#0b101a] p-8 md:p-10 rounded-3xl border border-slate-800 shadow-2xl flex flex-col justify-between">
+                                                <p className="text-[11px] font-bold text-slate-400 uppercase tracking-[0.2em] mb-8 border-b border-slate-800 pb-4">PERFORMANCE</p>
+                                                
+                                                <div className="mb-8">
+                                                    <div className="flex justify-between items-end mb-3">
+                                                        <span className="text-[11px] text-slate-400 font-bold uppercase tracking-widest flex items-center gap-2">
+                                                            <div className="bg-marsriva/20 p-1.5 rounded-md">
+                                                                <svg className="w-3.5 h-3.5 text-marsriva" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
+                                                            </div>
+                                                            EST. BACKUP TIME
+                                                        </span>
+                                                        <span className="text-4xl md:text-[2.75rem] font-black text-white glow-text leading-none">{activeSolution.actualBackupTime} <span className="text-sm text-slate-500 font-normal italic ml-1">Hrs</span></span>
+                                                    </div>
+                                                    <div className="w-full bg-slate-800/80 h-2 rounded-full overflow-hidden shadow-inner">
+                                                        <div className="bg-marsriva h-full transition-all duration-1000" style={{width: `${Math.min(100, (activeSolution.actualBackupTime / activeSolution.targetTime) * 100)}%`}}></div>
+                                                    </div>
+                                                    <p className="text-[10px] text-slate-500 mt-3 italic">*100% Depth of Discharge (DoD) capability fully utilized.</p>
+                                                </div>
+
+                                                <div>
+                                                    <div className="flex justify-between items-end mb-3">
+                                                        <span className="text-[11px] text-slate-400 font-bold uppercase tracking-widest flex items-center gap-2">
+                                                            <div className="bg-sky-900/40 p-1.5 rounded-md">
+                                                                <svg className="w-3.5 h-3.5 text-sky-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+                                                            </div>
+                                                            EST. CHARGE <span className="text-[9px] text-slate-500 font-normal mt-0.5">(TO 90%)</span>
+                                                        </span>
+                                                        <span className="text-4xl md:text-[2.75rem] font-black text-slate-200 glow-text-blue leading-none">~{activeSolution.exactChargeTime} <span className="text-sm text-slate-500 font-normal italic ml-1">Hrs</span></span>
+                                                    </div>
+                                                    <div className="w-full bg-slate-800/80 h-2 rounded-full overflow-hidden shadow-inner">
+                                                        <div className="bg-slate-500 h-full stripe-pattern opacity-60"></div>
+                                                    </div>
+                                                    <p className="text-[10px] text-slate-500 mt-3 italic">*Specific charging time depends on the maximum charging current configured on the inverter ({activeSolution.totalChargeA}A Max total array).</p>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        {activeSolution.roiYears && (
+                                            <div className="glass-panel p-8 md:p-10 rounded-3xl border-t border-t-slate-700/50">
+                                                <div className="flex justify-between items-center mb-8 border-b border-slate-700/50 pb-4">
+                                                    <p className="text-[11px] font-bold text-slate-400 uppercase tracking-[0.2em]">ROI PROJECTION (5 YRS)</p>
+                                                    <div className="flex gap-5">
+                                                        <span className="flex items-center gap-2 text-[10px] text-slate-400 uppercase font-bold tracking-widest"><div className="w-2.5 h-2.5 bg-slate-700 rounded-sm"></div> Cost</span>
+                                                        <span className="flex items-center gap-2 text-[10px] text-marsriva uppercase font-bold tracking-widest"><div className="w-2.5 h-2.5 bg-marsriva rounded-sm shadow-[0_0_8px_#00aeaa]"></div> Savings</span>
+                                                    </div>
+                                                </div>
+                                                
+                                                <div className="flex items-end justify-between h-40 gap-4 mt-6 pb-2 border-b border-slate-700/50 relative">
+                                                    <div className="absolute w-full border-t border-dashed border-slate-600/50" style={{bottom: '50%'}}></div>
+                                                    {activeSolution.roiData.map((data) => {
+                                                        const maxVal = Math.max(activeSolution.cost, activeSolution.annualSavings * 5);
+                                                        const costHeight = (activeSolution.cost / maxVal) * 100;
+                                                        const savingsHeight = (data.savings / maxVal) * 100;
+                                                        return (
+                                                            <div key={data.year} className="flex-1 flex flex-col items-center justify-end h-full relative group">
+                                                                <div className="w-full max-w-[40px] flex justify-center items-end relative z-10 h-full gap-1.5">
+                                                                    <div className="w-1/2 bg-slate-700 rounded-t-md" style={{height: `${costHeight}%`}}></div>
+                                                                    <div className={`w-1/2 rounded-t-md transition-all duration-700 ${data.isProfit ? 'bg-marsriva shadow-[0_0_10px_#00aeaa]' : 'bg-marsriva/30'}`} style={{height: `${savingsHeight}%`}}></div>
+                                                                </div>
+                                                                <p className="text-[11px] font-bold text-slate-500 mt-3">Yr {data.year}</p>
+                                                            </div>
+                                                        );
+                                                    })}
+                                                </div>
+
+                                                <div className="flex items-center justify-between mt-8 bg-[#070b12] p-6 rounded-2xl border border-slate-800">
+                                                    <div>
+                                                        <p className="text-[10px] text-slate-500 uppercase tracking-widest font-bold mb-2">COST</p>
+                                                        <p className="text-xl font-black text-white">${activeSolution.cost.toLocaleString(undefined, {maximumFractionDigits:0})}</p>
+                                                    </div>
+                                                    <div>
+                                                        <p className="text-[10px] text-slate-500 uppercase tracking-widest font-bold mb-2">ANNUAL SAVE</p>
+                                                        <p className="text-xl font-black text-emerald-400">+${activeSolution.annualSavings.toLocaleString(undefined, {maximumFractionDigits:0})}</p>
+                                                    </div>
+                                                    <div className="text-right">
+                                                        <p className="text-[10px] text-slate-500 uppercase tracking-widest font-bold mb-2">PAYBACK PERIOD</p>
+                                                        <p className="text-3xl font-black text-marsriva glow-text">{activeSolution.roiYears} <span className="text-sm font-normal text-slate-500 italic">Yrs</span></p>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        )}
+
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
