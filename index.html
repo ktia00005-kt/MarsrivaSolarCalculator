@@ -5,8 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="google" content="notranslate">
     <title>Marsriva Pro | Energy Storage System Configurator</title>
-    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tailwind config must be defined BEFORE loading Tailwind CDN -->
     <script>
+        window.tailwind = window.tailwind || {};
         tailwind.config = {
             darkMode: 'class',
             theme: {
@@ -37,9 +38,25 @@
             }
         }
     </script>
-    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
-    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
-    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Stable CDN links for React and Babel. Babel is required because this is a single-file JSX version. -->
+    <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.development.js"></script>
+    <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.development.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.25.6/babel.min.js"></script>
+    <script>
+        window.addEventListener('error', function (event) {
+            const root = document.getElementById('root');
+            if (root && !root.dataset.rendered) {
+                root.innerHTML = `
+                    <div style="max-width:900px;margin:80px auto;padding:32px;border:1px solid rgba(239,68,68,.45);border-radius:24px;background:#111827;color:#e5e7eb;font-family:'Times New Roman',serif;">
+                        <h1 style="font-size:24px;margin:0 0 12px;color:#f87171;letter-spacing:.08em;">APP FAILED TO LOAD</h1>
+                        <p style="line-height:1.6;margin:0 0 12px;">The main app did not start. Please check whether React, ReactDOM, Tailwind, or Babel CDN resources are blocked by the browser/network.</p>
+                        <pre style="white-space:pre-wrap;background:#020617;padding:16px;border-radius:12px;color:#fca5a5;">${event.message || 'Unknown error'}</pre>
+                    </div>`;
+            }
+        });
+    </script>
     <style>
         body { background-color: #090e17; color: #f8fafc; overflow-x: hidden; }
         
@@ -109,7 +126,12 @@
     </style>
 </head>
 <body class="antialiased min-h-screen flex flex-col font-sans selection:bg-marsriva selection:text-white">
-    <div id="root" class="flex-grow"></div>
+    <div id="root" class="flex-grow">
+        <div style="max-width:900px;margin:80px auto;padding:32px;border:1px solid rgba(0,174,170,.25);border-radius:24px;background:#111827;color:#e5e7eb;font-family:'Times New Roman',serif;text-align:center;">
+            <h1 style="font-size:22px;margin:0 0 12px;color:#00aeaa;letter-spacing:.12em;">LOADING MARSRIVA CONFIGURATOR...</h1>
+            <p style="line-height:1.6;margin:0;color:#94a3b8;">If this message stays on screen, the browser did not load React/Babel correctly. Please open the console with F12 and check the error message.</p>
+        </div>
+    </div>
 
     <footer class="w-full text-center py-10 mt-12 border-t border-slate-800/80 text-slate-500 text-xs bg-[#05080f]">
         <p class="mb-2 uppercase tracking-[0.2em] font-bold text-slate-400 glow-text">DISCLAIMER</p>
@@ -118,7 +140,7 @@
         </p>
     </footer>
 
-    <script type="text/babel">
+    <script type="text/babel" data-presets="env,react">
         const { useState, useMemo, useEffect, useRef } = React;
 
         // PV Module Engineering Database
@@ -1097,8 +1119,23 @@
             );
         }
 
-        const root = ReactDOM.createRoot(document.getElementById('root'));
-        root.render(<App />);
+        try {
+            const rootElement = document.getElementById('root');
+            rootElement.dataset.rendered = 'true';
+            const root = ReactDOM.createRoot(rootElement);
+            root.render(<App />);
+        } catch (err) {
+            console.error(err);
+            const rootElement = document.getElementById('root');
+            if (rootElement) {
+                rootElement.innerHTML = `
+                    <div style="max-width:900px;margin:80px auto;padding:32px;border:1px solid rgba(239,68,68,.45);border-radius:24px;background:#111827;color:#e5e7eb;font-family:'Times New Roman',serif;">
+                        <h1 style="font-size:24px;margin:0 0 12px;color:#f87171;letter-spacing:.08em;">APP RENDER ERROR</h1>
+                        <p style="line-height:1.6;margin:0 0 12px;">The page loaded React, but the app failed during rendering.</p>
+                        <pre style="white-space:pre-wrap;background:#020617;padding:16px;border-radius:12px;color:#fca5a5;">${err && err.message ? err.message : err}</pre>
+                    </div>`;
+            }
+        }
     </script>
 </body>
 </html>
